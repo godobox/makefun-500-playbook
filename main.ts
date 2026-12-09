@@ -5,9 +5,11 @@
 // directory and prints the same text to stdout. The output is byte-identical
 // on every run.
 //
-// Run: node main.ts
+// Run: node main.ts           (writes playbook.md + prints it)
+//      node main.ts --check   (verifies playbook.md matches the generated output)
 
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 const PLAYBOOK: string = `# The 72-Hour Zero-Capital $500 Playbook
@@ -131,4 +133,26 @@ function main(): void {
   process.stderr.write(`Wrote ${outPath}\n`);
 }
 
-main();
+function check(): void {
+  const outPath: string = join(process.cwd(), "playbook.md");
+  const lines: number = PLAYBOOK.split("\n").length - 1;
+  const sha: string = createHash("sha256").update(PLAYBOOK, "utf8").digest("hex");
+  if (!existsSync(outPath)) {
+    process.stderr.write(`MISSING: ${outPath} not found — run without --check to generate it\n`);
+    process.exitCode = 1;
+    return;
+  }
+  const onDisk: string = readFileSync(outPath, "utf8");
+  if (onDisk === PLAYBOOK) {
+    process.stdout.write(`OK: playbook.md is up to date (${lines} lines, sha256 ${sha})\n`);
+  } else {
+    process.stderr.write(`MISMATCH: ${outPath} differs from the generated output — run without --check to regenerate it\n`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv.includes("--check")) {
+  check();
+} else {
+  main();
+}
